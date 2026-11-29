@@ -44,10 +44,10 @@
 
 <div class="e-segmented-wrap">
     <div class="e-segmented" id="setting_tabs">
-        <div class="e-segmented-item active" onclick="switchSettingView('sys')"><?= t('系统与外观') ?></div>
-        <div class="e-segmented-item" onclick="switchSettingView('admin')"><?= t('管理员资料') ?></div>
-        <div class="e-segmented-item" onclick="switchSettingView('migrate')"><?= t('数据迁移') ?></div>
-        <div class="e-segmented-item" onclick="switchSettingView('about')"><?= t('关于作者') ?></div>
+        <div class="e-segmented-item active" data-view="sys" onclick="switchSettingView('sys', this)"><?= t('系统与外观') ?></div>
+        <div class="e-segmented-item" data-view="admin" onclick="switchSettingView('admin', this)"><?= t('管理员资料') ?></div>
+        <div class="e-segmented-item" data-view="migrate" onclick="switchSettingView('migrate', this)"><?= t('数据迁移') ?></div>
+        <div class="e-segmented-item" data-view="about" onclick="switchSettingView('about', this)"><?= t('关于作者') ?></div>
     </div>
 </div>
 
@@ -77,17 +77,6 @@
 
                     <label class="setting-checkbox-card">
                         <div style="flex: 1;">
-                            <div style="font-weight:600; font-size:14px; color:var(--text-primary); margin-bottom: 4px;"><?= t('开启 API 接口通讯加密 (AES-256-GCM)') ?></div>
-                            <div style="font-size:12px; color:var(--text-tertiary); line-height:1.5;"><?= t('强烈建议开启以防止被抓包破解。客户端需要对应解密逻辑。') ?></div>
-                        </div>
-                        <div class="ios-switch">
-                            <input type="checkbox" name="api_encrypt" value="1" <?= $conf_api_encrypt=='1'?'checked':'' ?>>
-                            <span class="ios-slider"></span>
-                        </div>
-                    </label>
-                    
-                    <label class="setting-checkbox-card">
-                        <div style="flex: 1;">
                             <div style="font-weight:600; font-size:14px; color:var(--text-primary); margin-bottom: 4px;"><?= t('开启全局背景 (实验性)') ?></div>
                             <div style="font-size:12px; color:var(--text-tertiary); line-height:1.5;"><?= t('在后台显示随机壁纸背景（PC/移动端自适应），侧边栏保持清晰，内容区启用轻毛玻璃。') ?></div>
                         </div>
@@ -96,6 +85,12 @@
                             <span class="ios-slider"></span>
                         </div>
                     </label>
+
+                    <div style="background: var(--color-primary-bg); border-radius: 12px; padding: 14px 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.6;">
+                        <i class="ph ph-shield-checkered" style="vertical-align:-2px; color: var(--color-primary); margin-right: 4px;"></i>
+                        <?= t('接口加密、签名与防重放策略已迁移到「通讯与安全」页面统一配置。') ?>
+                        <a href="?tab=api" style="color: var(--color-primary); font-weight: 600; text-decoration: none; margin-left: 4px;"><?= t('前往配置') ?></a>
+                    </div>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 20px;">
@@ -215,13 +210,4 @@
     <?php require __DIR__ . '/about.php'; ?>
 </div>
 
-<script>
-function switchSettingView(v) {
-    document.querySelectorAll('#setting_tabs .e-segmented-item').forEach(el=>el.classList.remove('active'));
-    event.target.classList.add('active');
-    document.getElementById('view_sys').style.display = v==='sys' ? 'block' : 'none';
-    document.getElementById('view_admin').style.display = v==='admin' ? 'block' : 'none';
-    document.getElementById('view_migrate').style.display = v==='migrate' ? 'block' : 'none';
-    document.getElementById('view_about').style.display = v==='about' ? 'block' : 'none';
-}
-</script>
+

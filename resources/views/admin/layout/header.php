@@ -130,6 +130,44 @@
         .m-nav-more-item:hover, .m-nav-more-item.active { background: var(--color-primary-bg, #eff6ff); color: var(--color-primary, #3b82f6); }
     }
     @media (min-width: 769px) { .m-nav-more-overlay { display: none !important; } }
+    /* ================= 侧边栏分组导航（2026.11.29） ================= */
+    .nav-group { margin: 0; }
+    .nav-group + .nav-group { margin-top: 2px; }
+    .nav-group-head {
+        display: flex; align-items: center; gap: 10px;
+        width: calc(100% - 24px); margin: 6px 12px 4px; padding: 8px 12px;
+        border: none; background: transparent; border-radius: 10px; cursor: pointer;
+        color: var(--text-tertiary); font-size: 11px; font-weight: 700;
+        letter-spacing: .6px; text-align: left; transition: background .2s, color .2s;
+    }
+    .nav-group-head:hover { background: var(--bg-hover); color: var(--text-secondary); }
+    .nav-group-head > i:first-child { font-size: 17px; min-width: 20px; text-align: center; }
+    .nav-group-head > span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-caret { font-size: 14px; opacity: .65; transition: transform .25s ease; }
+    .nav-group:not(.is-open) .nav-caret { transform: rotate(-90deg); }
+    .nav-group-body { display: none; }
+    .nav-group.is-open .nav-group-body { display: block; }
+    .sider-footer { margin-top: auto; padding: 10px 0 6px; border-top: 1px solid var(--border-color); }
+    .sider-footer .menu-item { margin: 3px 12px; }
+
+    /* 折叠成图标栏时：隐藏分组标题，只留一行图标 + 细分隔线 */
+    .admin-layout.sider-collapsed .nav-group-head { display: none; }
+    .admin-layout.sider-collapsed .nav-group-body { display: block !important; }
+    .admin-layout.sider-collapsed .nav-group + .nav-group::before {
+        content: ""; display: block; height: 1px; margin: 8px 18px;
+        background: var(--border-color);
+    }
+    .admin-layout.sider-collapsed .nav-group + .nav-group { margin-top: 0; }
+    .admin-layout.sider-collapsed .sider-footer { padding-top: 8px; }
+
+    @media (max-width: 768px) {
+        .m-nav-more-overlay {
+            max-height: min(72vh, 620px);
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .m-nav-more-grid { padding-bottom: env(safe-area-inset-bottom); }
+    }
 </style>
 <?php if ($conf_enable_bg == '1'): ?>
 <style>
@@ -171,6 +209,7 @@
             -webkit-backdrop-filter: blur(14px);
         }
     }
+
 </style>
 <?php endif; ?>
 
@@ -213,26 +252,97 @@ document.addEventListener('DOMContentLoaded', function() {
             <img src="https://pub-8a73d0f678a64dc9abb02ea54e4c44c5.r2.dev/logo.png" alt="Logo">
             <div class="logo-info" style="display: flex; flex-direction: column; justify-content: center; overflow: hidden; white-space: nowrap; transition: all 0.3s;">
                 <span class="logo-text" style="line-height: 1.2;"><?= htmlspecialchars(mb_strimwidth($conf_site_title, 0, 10, '..')) ?></span>
-                <span style="font-size: 11px; color: var(--color-primary); font-family: 'Inter', monospace; font-weight: 600; margin-top: 2px; opacity: 0.8;">v2026.11.18</span>
+                <span style="font-size: 11px; color: var(--color-primary); font-family: 'Inter', monospace; font-weight: 600; margin-top: 2px; opacity: 0.8;">v2026.11.29</span>
             </div>
         </div>
-        <div class="sider-menu">
-            <div class="menu-group"><span><?= t('系统概览') ?></span></div>
-            <a href="?tab=dashboard" class="menu-item <?= $tab == 'dashboard' ? 'active' : '' ?>"><i class="ph ph-squares-four"></i> <span><?= t('数据总览') ?></span></a>
-            <div class="menu-group"><span><?= t('核心业务') ?></span></div>
-            <a href="?tab=apps" class="menu-item <?= $tab == 'apps' ? 'active' : '' ?>"><i class="ph ph-app-window"></i> <span><?= t('应用管理') ?></span></a>
-            <?php $isCardMenu = in_array($tab, ['list', 'create']); ?>
-            <div class="menu-item has-submenu <?= $isCardMenu ? 'submenu-open active-parent' : '' ?>" onclick="toggleSubMenu(this)"><i class="ph ph-database"></i> <span><?= t('卡密管理') ?></span><i class="ph ph-caret-down sub-arrow"></i></div>
-            <div class="sub-menu" style="<?= $isCardMenu ? 'display:block;' : 'display:none;' ?>"><a href="?tab=list" class="sub-menu-item <?= $tab == 'list' ? 'active' : '' ?>"><?= t('卡密库存') ?></a><a href="?tab=create" class="sub-menu-item <?= $tab == 'create' ? 'active' : '' ?>"><?= t('批量制卡') ?></a></div>
-            <?php $isSecMenu = in_array($tab, ['blacklist', 'logs']); ?>
-            <div class="menu-item has-submenu <?= $isSecMenu ? 'submenu-open active-parent' : '' ?>" onclick="toggleSubMenu(this)"><i class="ph ph-shield-check"></i> <span><?= t('防御与监控') ?></span><i class="ph ph-caret-down sub-arrow"></i></div>
-            <div class="sub-menu" style="<?= $isSecMenu ? 'display:block;' : 'display:none;' ?>"><a href="?tab=blacklist" class="sub-menu-item <?= $tab == 'blacklist' ? 'active' : '' ?>"><?= t('防御与拉黑') ?></a><a href="?tab=logs" class="sub-menu-item <?= $tab == 'logs' ? 'active' : '' ?>"><?= t('访问日志') ?></a></div>
-            <div style="margin-top: auto;"></div>
-            <div class="menu-group"><span><?= t('系统设置') ?></span></div>
-            <a href="?tab=settings" class="menu-item <?= $tab == 'settings' ? 'active' : '' ?>"><i class="ph ph-gear"></i> <span><?= t('全局配置') ?></span></a>
-            <a href="javascript:void(0);" onclick="checkSystemUpdate(true, this)" class="menu-item data-no-ajax"><i class="ph ph-rocket-launch"></i> <span><?= t('检查更新') ?></span></a>
-            <a href="?logout=1" class="menu-item menu-item-danger data-no-ajax"><i class="ph ph-sign-out"></i> <span><?= t('安全退出') ?></span></a>
-        </div>
+        <?php
+        $navActive = [
+            'overview'  => $tab === 'dashboard',
+            'business'  => in_array($tab, ['apps', 'list', 'create', 'blacklist', 'logs'], true),
+            'developer' => in_array($tab, ['endpoints', 'sdk', 'changelog'], true),
+            'system'    => in_array($tab, ['settings', 'api', 'codes'], true),
+        ];
+        ?>
+        <nav class="sider-menu" aria-label="<?= t('主导航') ?>">
+            <div class="nav-group" data-nav-group="overview" data-open="1">
+                <button type="button" class="nav-group-head" aria-expanded="true">
+                    <i class="ph ph-compass"></i><span><?= t('概览') ?></span><i class="ph ph-caret-down nav-caret"></i>
+                </button>
+                <div class="nav-group-body">
+                    <a href="?tab=dashboard" title="<?= t('数据总览') ?>" class="menu-item <?= $tab == 'dashboard' ? 'active' : '' ?>"><i class="ph ph-squares-four"></i> <span><?= t('数据总览') ?></span></a>
+                </div>
+            </div>
+
+            <div class="nav-group" data-nav-group="business" data-open="1">
+                <button type="button" class="nav-group-head" aria-expanded="true">
+                    <i class="ph ph-briefcase"></i><span><?= t('核心业务') ?></span><i class="ph ph-caret-down nav-caret"></i>
+                </button>
+                <div class="nav-group-body">
+                    <a href="?tab=apps" title="<?= t('应用管理') ?>" class="menu-item <?= $tab == 'apps' ? 'active' : '' ?>"><i class="ph ph-app-window"></i> <span><?= t('应用管理') ?></span></a>
+                    <?php $isCardMenu = in_array($tab, ['list', 'create']); ?>
+                    <div class="menu-item has-submenu <?= $isCardMenu ? 'submenu-open active-parent' : '' ?>" onclick="toggleSubMenu(this)"><i class="ph ph-database"></i> <span><?= t('卡密管理') ?></span><i class="ph ph-caret-down sub-arrow"></i></div>
+                    <div class="sub-menu" style="<?= $isCardMenu ? 'display:block;' : 'display:none;' ?>"><a href="?tab=list" class="sub-menu-item <?= $tab == 'list' ? 'active' : '' ?>"><?= t('卡密库存') ?></a><a href="?tab=create" class="sub-menu-item <?= $tab == 'create' ? 'active' : '' ?>"><?= t('批量制卡') ?></a></div>
+                    <?php $isSecMenu = in_array($tab, ['blacklist', 'logs']); ?>
+                    <div class="menu-item has-submenu <?= $isSecMenu ? 'submenu-open active-parent' : '' ?>" onclick="toggleSubMenu(this)"><i class="ph ph-shield-check"></i> <span><?= t('防御与监控') ?></span><i class="ph ph-caret-down sub-arrow"></i></div>
+                    <div class="sub-menu" style="<?= $isSecMenu ? 'display:block;' : 'display:none;' ?>"><a href="?tab=blacklist" class="sub-menu-item <?= $tab == 'blacklist' ? 'active' : '' ?>"><?= t('防御与拉黑') ?></a><a href="?tab=logs" class="sub-menu-item <?= $tab == 'logs' ? 'active' : '' ?>"><?= t('访问日志') ?></a></div>
+                </div>
+            </div>
+
+            <div class="nav-group" data-nav-group="developer" data-open="<?= $navActive['developer'] ? '1' : '0' ?>">
+                <button type="button" class="nav-group-head" aria-expanded="<?= $navActive['developer'] ? 'true' : 'false' ?>">
+                    <i class="ph ph-code"></i><span><?= t('开发者') ?></span><i class="ph ph-caret-down nav-caret"></i>
+                </button>
+                <div class="nav-group-body">
+                    <a href="?tab=endpoints" title="<?= t('接口列表') ?>" class="menu-item <?= $tab == 'endpoints' ? 'active' : '' ?>"><i class="ph ph-list-dashes"></i> <span><?= t('接口列表') ?></span></a>
+                    <a href="?tab=sdk" title="<?= t('对接示例') ?>" class="menu-item <?= $tab == 'sdk' ? 'active' : '' ?>"><i class="ph ph-package"></i> <span><?= t('对接示例') ?></span></a>
+                    <a href="?tab=changelog" title="<?= t('更新日志') ?>" class="menu-item <?= $tab == 'changelog' ? 'active' : '' ?>"><i class="ph ph-clock-counter-clockwise"></i> <span><?= t('更新日志') ?></span></a>
+                </div>
+            </div>
+
+            <div class="nav-group" data-nav-group="system" data-open="1">
+                <button type="button" class="nav-group-head" aria-expanded="true">
+                    <i class="ph ph-sliders-horizontal"></i><span><?= t('系统设置') ?></span><i class="ph ph-caret-down nav-caret"></i>
+                </button>
+                <div class="nav-group-body">
+                    <a href="?tab=settings" title="<?= t('全局配置') ?>" class="menu-item <?= $tab == 'settings' ? 'active' : '' ?>"><i class="ph ph-gear"></i> <span><?= t('全局配置') ?></span></a>
+                    <a href="?tab=api" title="<?= t('通讯与安全') ?>" class="menu-item <?= $tab == 'api' ? 'active' : '' ?>"><i class="ph ph-shield-checkered"></i> <span><?= t('通讯与安全') ?></span></a>
+                    <a href="?tab=codes" title="<?= t('自定义响应码') ?>" class="menu-item <?= $tab == 'codes' ? 'active' : '' ?>"><i class="ph ph-brackets-curly"></i> <span><?= t('自定义响应码') ?></span></a>
+                </div>
+            </div>
+
+            <div class="sider-footer">
+                <a href="javascript:void(0);" onclick="checkSystemUpdate(true, this)" class="menu-item data-no-ajax"><i class="ph ph-rocket-launch"></i> <span><?= t('检查更新') ?></span></a>
+                <a href="?logout=1" class="menu-item menu-item-danger data-no-ajax"><i class="ph ph-sign-out"></i> <span><?= t('安全退出') ?></span></a>
+            </div>
+        </nav>
+        <script>
+        (function () {
+            var menu = document.querySelector('.sider-menu');
+            if (!menu) return;
+            var KEY = 'navGroups';
+            var saved = {};
+            try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+
+            menu.querySelectorAll('.nav-group').forEach(function (group) {
+                var id = group.getAttribute('data-nav-group');
+                var hasActive = !!group.querySelector('.menu-item.active');
+                var open = hasActive || (Object.prototype.hasOwnProperty.call(saved, id)
+                    ? !!saved[id]
+                    : group.getAttribute('data-open') === '1');
+                group.classList.toggle('is-open', open);
+                var head = group.querySelector('.nav-group-head');
+                if (!head) return;
+                head.setAttribute('aria-expanded', open ? 'true' : 'false');
+                head.addEventListener('click', function () {
+                    var next = !group.classList.contains('is-open');
+                    group.classList.toggle('is-open', next);
+                    head.setAttribute('aria-expanded', next ? 'true' : 'false');
+                    saved[id] = next;
+                    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+                });
+            });
+        })();
+        </script>
     </aside>
     
     <!-- 移动端底部导航与折叠面板 -->
@@ -243,7 +353,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <a href="?tab=create" class="m-nav-item <?= $tab == 'create' ? 'active' : '' ?>"><i class="ph ph-magic-wand"></i><span><?= t('制卡') ?></span></a>
         
         <!-- 更多触发按钮 -->
-        <a href="javascript:void(0);" class="m-nav-item <?= in_array($tab, ['settings','blacklist','logs']) ? 'active' : '' ?>" id="mNavMoreToggle">
+        <a href="javascript:void(0);" class="m-nav-item <?= in_array($tab, ['settings','api','endpoints','codes','sdk','changelog','blacklist','logs']) ? 'active' : '' ?>" id="mNavMoreToggle">
             <i class="ph ph-list"></i><span><?= t('更多') ?></span>
         </a>
     </nav>
@@ -254,6 +364,11 @@ document.addEventListener('DOMContentLoaded', function() {
             <a href="?tab=blacklist" class="m-nav-more-item <?= $tab == 'blacklist' ? 'active' : '' ?>"><i class="ph ph-shield-check"></i><span><?= t('防御拉黑') ?></span></a>
             <a href="?tab=logs" class="m-nav-more-item <?= $tab == 'logs' ? 'active' : '' ?>"><i class="ph ph-clock-counter-clockwise"></i><span><?= t('访问日志') ?></span></a>
             <a href="?tab=settings" class="m-nav-more-item <?= $tab == 'settings' ? 'active' : '' ?>"><i class="ph ph-gear"></i><span><?= t('全局设置') ?></span></a>
+            <a href="?tab=api" class="m-nav-more-item <?= $tab == 'api' ? 'active' : '' ?>"><i class="ph ph-shield-checkered"></i><span><?= t('通讯安全') ?></span></a>
+            <a href="?tab=endpoints" class="m-nav-more-item <?= $tab == 'endpoints' ? 'active' : '' ?>"><i class="ph ph-list-dashes"></i><span><?= t('接口列表') ?></span></a>
+            <a href="?tab=codes" class="m-nav-more-item <?= $tab == 'codes' ? 'active' : '' ?>"><i class="ph ph-brackets-curly"></i><span><?= t('响应码') ?></span></a>
+            <a href="?tab=sdk" class="m-nav-more-item <?= $tab == 'sdk' ? 'active' : '' ?>"><i class="ph ph-package"></i><span><?= t('对接示例') ?></span></a>
+            <a href="?tab=changelog" class="m-nav-more-item <?= $tab == 'changelog' ? 'active' : '' ?>"><i class="ph ph-clock-counter-clockwise"></i><span><?= t('更新日志') ?></span></a>
             <a href="javascript:void(0);" onclick="checkSystemUpdate(true, this)" class="m-nav-more-item data-no-ajax"><i class="ph ph-rocket-launch"></i><span><?= t('检查更新') ?></span></a>
             
             <a href="?logout=1" class="m-nav-more-item data-no-ajax" style="color:var(--color-error); background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2);">

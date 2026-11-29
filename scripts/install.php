@@ -68,6 +68,7 @@ if ($step == 4 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                  . "define('DB_USER', '$su');\n"
                  . "define('DB_PASS', '$sp');\n"
                  . "define('DB_PORT', '$so');\n"
+                 . "define('BASE_PATH', dirname(__DIR__));\n"
                  . "error_reporting(0);\n"
                  . "ini_set('display_errors', 0);\n\n"
                  . "ini_set('session.gc_maxlifetime', 315360000);\n"

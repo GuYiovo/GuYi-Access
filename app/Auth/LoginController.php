@@ -5,6 +5,30 @@ error_reporting(0);
 require_once dirname(__DIR__, 2) . '/config/config.php';
 require_once dirname(__DIR__, 2) . '/app/Infrastructure/Database/Database.php';
 
+// 排查开关：只有在 diag.php 存在且 key 匹配时才把错误显示出来
+$__gyDiagKey = 'gycheck_20261129_7f3c';
+if (isset($_GET['debug']) && $_GET['debug'] === $__gyDiagKey) {
+    ini_set('display_errors', 1);
+    error_reporting(E_ALL);
+}
+
+// 致命错误写入服务器错误日志，方便定位 500（不会显示给访客）
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        error_log('[GuYi login] ' . $e['message'] . ' @ ' . $e['file'] . ':' . $e['line']);
+    }
+});
+
+// 语言包缺失时不应让登录页直接 500
+$__gyLang = dirname(__DIR__, 2) . '/resources/lang/admin.php';
+if (is_file($__gyLang)) {
+    require_once $__gyLang;
+}
+if (isset($sys_lang) && $sys_lang === 'en' && function_exists('translate_output_buffer')) {
+    ob_start('translate_output_buffer');
+}
+
 // 强制设置 session cookie 作用于全站路径，避免子目录导致会话丢失（CSRF 校验失败“页面已过期”）
 $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')

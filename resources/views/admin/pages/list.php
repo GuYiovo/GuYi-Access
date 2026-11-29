@@ -366,12 +366,30 @@ $totalPages = ceil($totalCards / $perPage); if ($totalPages > 0 && $page > $tota
 </style>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    var trigger = document.getElementById('dropdownTrigger');
-    var menu = document.getElementById('dropdownMenu');
-    if (trigger && menu) {
-        trigger.addEventListener('click', function(e) { if (window.innerWidth < 768) { e.stopPropagation(); menu.classList.toggle('show-mobile'); } });
-        document.addEventListener('click', function(e) { if (window.innerWidth < 768) { if (!menu.contains(e.target) && !trigger.contains(e.target)) { menu.classList.remove('show-mobile'); } } });
+(function () {
+    // 单次委托，避免 AJAX 换页后重复绑定监听器
+    function bindCardListTools() {
+        var root = document.documentElement;
+        if (root.dataset.cardListDelegated === '1') return;
+        root.dataset.cardListDelegated = '1';
+        document.addEventListener('click', function (e) {
+            var trigger = e.target.closest ? e.target.closest('#dropdownTrigger') : null;
+            var menu = document.getElementById('dropdownMenu');
+            if (window.innerWidth >= 768) return;
+            if (trigger && menu) {
+                e.stopPropagation();
+                menu.classList.toggle('show-mobile');
+                return;
+            }
+            if (menu && !menu.contains(e.target)) menu.classList.remove('show-mobile');
+        });
     }
-});
+    // 首屏（DOMContentLoaded）与 AJAX 换页（admin:pageready）两种进入方式都要能初始化
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindCardListTools);
+    } else {
+        bindCardListTools();
+    }
+    document.addEventListener('admin:pageready', bindCardListTools);
+})();
 </script>

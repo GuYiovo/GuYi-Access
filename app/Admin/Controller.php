@@ -3,8 +3,20 @@
 ini_set('display_errors', 0);
 error_reporting(0);
 
+// 安装器生成的 config.php 没有 BASE_PATH，这里统一兜底，避免新页面报 Undefined constant
+if (!defined('BASE_PATH')) {
+    define('BASE_PATH', dirname(__DIR__, 2));
+}
+
 require_once dirname(__DIR__, 2) . '/config/config.php';
 require_once dirname(__DIR__, 2) . '/app/Infrastructure/Database/Database.php';
+require_once dirname(__DIR__, 2) . '/app/Api/ApiCodes.php';
+require_once dirname(__DIR__, 2) . '/resources/lang/admin.php';
+
+// 【核心拦截器】：英文环境在最早阶段启动输出翻译引擎，连数据库/权限类提示也能翻译
+if ($sys_lang === 'en') {
+    ob_start('translate_output_buffer');
+}
 
 // 强制设置 session cookie 作用于全站路径，避免子目录导致会话丢失
 $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -72,13 +84,6 @@ if (isset($_GET['lang']) && in_array($_GET['lang'], ['zh', 'en'])) {
     exit;
 }
 
-require_once dirname(__DIR__, 2) . '/resources/lang/admin.php';
-
-// 【核心拦截器】：如果是英文环境，启动底层输出拦截翻译引擎
-if ($sys_lang === 'en') {
-    ob_start('translate_output_buffer');
-}
-
 require_once dirname(__DIR__, 2) . '/app/Admin/Actions.php';
 
 $sysConf = $db->getSystemSettings();
@@ -96,7 +101,7 @@ $conf_card_opacity = isset($sysConf['card_opacity']) ? floatval($sysConf['card_o
 $tab = $_GET['tab'] ?? 'dashboard';
 
 // 这里拿掉了关于作者的独立页面路由
-$pageTitles = ['dashboard'=>t('数据总览'),'apps'=>t('应用管理'),'list'=>t('卡密库存'),'create'=>t('批量制卡'),'blacklist'=>t('防御与拉黑'),'logs'=>t('访问日志'),'settings'=>t('系统配置')];
+$pageTitles = ['dashboard'=>t('数据总览'),'apps'=>t('应用管理'),'list'=>t('卡密库存'),'create'=>t('批量制卡'),'blacklist'=>t('防御与拉黑'),'logs'=>t('访问日志'),'settings'=>t('系统配置'),'api'=>t('通讯与安全'),'endpoints'=>t('接口列表'),'codes'=>t('自定义响应码'),'sdk'=>t('对接示例'),'changelog'=>t('更新日志')];
 $currentTitle = $pageTitles[$tab] ?? t('控制台');
 $allowed_tabs = array_keys($pageTitles);
 

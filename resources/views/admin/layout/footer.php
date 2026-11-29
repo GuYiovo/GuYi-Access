@@ -25,11 +25,32 @@
     function batchSubTime(){if(document.querySelectorAll('.row-check:checked').length===0){toast('请先勾选','error');return}const h=prompt("扣除小时数","24");if(h&&!isNaN(h)){document.getElementById('subHoursInput').value=h;submitBatch('batch_sub_time')}}
     function globalCompensate(){const h=prompt("统一补偿小时数(应用于在用卡密):","12");if(h&&!isNaN(h)){const f=document.getElementById('batchForm');f.insertAdjacentHTML('beforeend',`<input type="hidden" name="global_compensate" value="1"><input type="hidden" name="comp_hours" value="${h}">`);f.submit();}}
 
-    window.switchAppView = function(v) {
-        document.querySelectorAll('#app_tabs .e-segmented-item').forEach(el=>el.classList.remove('active'));
-        event.target.classList.add('active');
-        document.getElementById('view_apps').style.display = v==='apps' ? 'block' : 'none';
-        document.getElementById('view_vars').style.display = v==='vars' ? 'block' : 'none';
+    function _activateSegment(wrapId, v, el) {
+        const wrap = document.getElementById(wrapId);
+        if (!wrap) return null;
+        wrap.querySelectorAll('.e-segmented-item').forEach(n => n.classList.remove('active'));
+        let target = el;
+        if (!target || !target.classList || !target.classList.contains('e-segmented-item')) {
+            target = wrap.querySelector('[data-view="' + v + '"]');
+        }
+        if (target) target.classList.add('active');
+        return target;
+    }
+
+    window.switchAppView = function(v, el) {
+        _activateSegment('app_tabs', v, el);
+        const a = document.getElementById('view_apps'), b = document.getElementById('view_vars');
+        if (a) a.style.display = v==='apps' ? 'block' : 'none';
+        if (b) b.style.display = v==='vars' ? 'block' : 'none';
+    };
+
+    // AJAX 换页后内联脚本不会执行，因此分段选项卡的切换函数必须常驻在全局作用域
+    window.switchSettingView = function(v, el) {
+        _activateSegment('setting_tabs', v, el);
+        ['sys', 'admin', 'migrate', 'about'].forEach(function(k) {
+            const box = document.getElementById('view_' + k);
+            if (box) box.style.display = (k === v) ? '' : 'none';
+        });
     };
     
     window.openAppModal = function(id, n, v, no, url, force) {
@@ -52,6 +73,27 @@
         subMenu.style.display = subMenu.style.display === 'block' ? 'none' : 'block';
     };
 
+    // innerHTML 注入的 <script> 不会执行，这里手动重建一遍，保证页面级内联脚本可用
+    function runInjectedScripts(root) {
+        if (!root) return;
+        root.querySelectorAll('script').forEach(function(old) {
+            const src = old.getAttribute('src');
+            if (src) {
+                // 外链脚本去重，避免 chart.js 之类的库被重复加载
+                const exists = Array.prototype.some.call(document.scripts, function(s) {
+                    return (s.getAttribute('src') || '') === src;
+                });
+                if (exists) { old.remove(); return; }
+            }
+            const s = document.createElement('script');
+            for (let i = 0; i < old.attributes.length; i++) {
+                s.setAttribute(old.attributes[i].name, old.attributes[i].value);
+            }
+            if (!src) s.textContent = old.textContent;
+            old.replaceWith(s);
+        });
+    }
+
     let isNavigating = false;
     async function loadTab(url, isForm = false, formData = null, formMethod = 'POST') {
         if (isNavigating && !isForm) return;
@@ -69,7 +111,7 @@
             const currentTab = new URL(url, window.location.href).searchParams.get('tab');
             const mMoreBtn = document.getElementById('mNavMoreToggle');
             if(mMoreBtn) {
-                mMoreBtn.classList.toggle('active', ['settings', 'blacklist', 'logs'].includes(currentTab));
+                mMoreBtn.classList.toggle('active', ['settings', 'api', 'endpoints', 'codes', 'sdk', 'changelog', 'blacklist', 'logs'].includes(currentTab));
             }
         }
 
@@ -89,6 +131,7 @@
             
             m.style.transition = 'none';
             m.innerHTML = doc.getElementById('main').innerHTML;
+            runInjectedScripts(m);
             m.style.opacity = '0';
             m.style.transform = 'translateY(12px) scale(1)'; 
             
@@ -145,7 +188,7 @@
         }
 
         const verElement = document.querySelector('.sider-logo .logo-info span:nth-child(2)');
-        const localVer = verElement ? verElement.innerText.replace(/^v/i, '').trim() : '2026.11.18';
+        const localVer = verElement ? verElement.innerText.replace(/^v/i, '').trim() : '2026.11.29';
         
         fetch('https://cloudvariables.pages.dev/GuYiAccessversionnumbervariable.txt?t=' + Date.now())
             .then(r => r.text())
@@ -238,6 +281,8 @@
     // =============================================================
 
     function initPage() {
+        // 通知页面级脚本：内容已就绪（AJAX 换页后 DOMContentLoaded 不会再触发）
+        document.dispatchEvent(new CustomEvent('admin:pageready'));
         const msgEl = document.getElementById('sys-msg'); if(msgEl) { toast(msgEl.dataset.msg, msgEl.dataset.type); msgEl.remove(); }
         const chartEl = document.getElementById('cM');
         if(chartEl && typeof Chart !== 'undefined'){
@@ -257,7 +302,8 @@
     document.addEventListener('DOMContentLoaded', () => {
         const adminLayout = document.querySelector('.admin-layout');
         const siderToggle = document.getElementById('siderToggle');
-        if(localStorage.getItem('siderCollapsed') === '1') { adminLayout.classList.add('sider-collapsed'); }
+        var _sc = localStorage.getItem('siderCollapsed');
+        if (_sc === '1' || (_sc === null && window.innerWidth < 1100)) { adminLayout.classList.add('sider-collapsed'); }
         if(siderToggle) {
             siderToggle.addEventListener('click', () => {
                 adminLayout.classList.toggle('sider-collapsed');

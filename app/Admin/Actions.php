@@ -41,13 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->updateAppVariable(intval($_POST['var_id']), htmlspecialchars($varKey), htmlspecialchars(trim($_POST['var_value'])), isset($_POST['var_public']) ? 1 : 0);
             $msg = "变量更新成功";
         } elseif (isset($_POST['del_var'])) { $db->deleteAppVariable(intval($_POST['var_id'])); $msg = "变量已删除";
-        } elseif (isset($_POST['batch_delete'])) { $count = $db->batchDeleteCards($_POST['ids'] ?? []); $msg = "已删除 {$count} 张";
-        } elseif (isset($_POST['batch_unbind'])) { $count = $db->batchUnbindCards($_POST['ids'] ?? []); $msg = "已解绑 {$count} 个";
-        } elseif (isset($_POST['batch_add_time'])) { $hours = floatval($_POST['add_hours']); $count = $db->batchAddTime($_POST['ids'] ?? [], $hours); $msg = "已加时 {$count} 张";
-        } elseif (isset($_POST['batch_sub_time'])) { $hours = floatval($_POST['sub_hours']); $count = $db->batchSubTime($_POST['ids'] ?? [], $hours); $msg = "已扣时 {$count} 张";
+        } elseif (isset($_POST['batch_delete'])) { $count = $db->batchDeleteCards($_POST['ids'] ?? []); $msg = sprintf(t('已删除 %d 张'), $count);
+        } elseif (isset($_POST['batch_unbind'])) { $count = $db->batchUnbindCards($_POST['ids'] ?? []); $msg = sprintf(t('已解绑 %d 个'), $count);
+        } elseif (isset($_POST['batch_add_time'])) { $hours = floatval($_POST['add_hours']); $count = $db->batchAddTime($_POST['ids'] ?? [], $hours); $msg = sprintf(t('已加时 %d 张'), $count);
+        } elseif (isset($_POST['batch_sub_time'])) { $hours = floatval($_POST['sub_hours']); $count = $db->batchSubTime($_POST['ids'] ?? [], $hours); $msg = sprintf(t('已扣时 %d 张'), $count);
         } elseif (isset($_POST['global_compensate'])) {
             $hours = floatval($_POST['comp_hours']); $targetApp = isset($_GET['app_id']) && $_GET['app_id'] !== '' ? intval($_GET['app_id']) : null;
-            $db->globalCompensate($hours, $targetApp); $msg = "已统一补偿 {$hours} 小时";
+            $db->globalCompensate($hours, $targetApp); $msg = sprintf(t('已统一补偿 %s 小时'), $hours);
         } elseif (isset($_POST['gen_cards'])) {
             $type = $_POST['type']; $customHours = ($type === 'custom') ? floatval($_POST['custom_hours']) : 0;
             if ($type === 'custom' && $customHours <= 0) throw new Exception("时间需大于0");
@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (ob_get_level()) ob_end_clean(); header('Content-Type: text/plain'); header('Content-Disposition: attachment; filename="new_cards_'.date('YmdHis').'.txt"');
                 echo $generatedCardsText; exit;
             }
-            $msg = "成功生成 {$_POST['num']} 张";
+            $msg = sprintf(t('成功生成 %d 张'), intval($_POST['num']));
         } elseif (isset($_POST['add_blacklist'])) {
             $bl_value = preg_replace('/\s+/', '', trim($_POST['bl_value'])); if (empty($bl_value)) throw new Exception("目标不能为空");
             $db->pdo->prepare("INSERT IGNORE INTO blacklists (type, value, reason) VALUES (?, ?, ?)")->execute([$_POST['bl_type'], $bl_value, htmlspecialchars($_POST['bl_reason']??'')]);
@@ -101,13 +101,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_POST['update_settings'])) {
             $db->saveSystemSettings([
                 'site_title' => $conf_site_title, 'favicon' => $conf_favicon, 'admin_avatar' => $conf_avatar, 
-                'api_encrypt' => isset($_POST['api_encrypt']) ? '1' : '0', 'enable_bg_image' => isset($_POST['enable_bg_image']) ? '1' : '0',
+                'enable_bg_image' => isset($_POST['enable_bg_image']) ? '1' : '0',
                 'bg_img_opacity' => floatval($_POST['bg_img_opacity'] ?? 0.2), 'card_opacity' => floatval($_POST['card_opacity'] ?? 0.7)
             ]);
             $msg = "配置已保存"; echo "<script>alert('$msg');location.href='cards.php?tab=settings';</script>"; exit;
         } elseif (isset($_POST['ban_card'])) { $db->updateCardStatus(intval($_POST['id']), 2); $msg = "已封禁";
         } elseif (isset($_POST['unban_card'])) { $db->updateCardStatus(intval($_POST['id']), 1); $msg = "已解封";
-        } elseif (isset($_POST['clean_expired'])) { $count = $db->cleanupExpiredCards(); $msg = "已清理 {$count} 张";
+        } elseif (isset($_POST['clean_expired'])) { $count = $db->cleanupExpiredCards(); $msg = sprintf(t('已清理 %d 张'), $count);
+        } elseif (isset($_POST['save_api_settings'])) {
+            $allowed = array_keys(GyCrypto::suites());
+            $picked  = array_values(array_intersect($allowed, array_map('strval', (array)($_POST['api_suites'] ?? []))));
+            if (!$picked) $picked = ['aes256cbc-hmac256'];
+
+            $cur = $db->getSystemSettings();
+            $curUntil = intval($cur['api_compat_until'] ?? 0);
+            $days = intval($_POST['api_compat_days'] ?? 0);
+            $newUntil = $curUntil;
+            if ($days <= 0) {
+                $newUntil = 0;
+            } elseif ($curUntil <= time()) {
+                $newUntil = time() + $days * 86400;
+            }
+
+            $db->saveSystemSettings([
+                'api_mode'         => (($_POST['api_mode'] ?? 'compat') === 'strict') ? 'strict' : 'compat',
+                'api_compat_until' => (string)$newUntil,
+                'api_suites'       => implode(',', $picked),
+                'api_encoding'     => (($_POST['api_encoding'] ?? 'b64u') === 'hex') ? 'hex' : 'b64u',
+                'api_ts_window'    => (string)max(30, min(3600, intval($_POST['api_ts_window'] ?? 300))),
+                'api_replay'       => isset($_POST['api_replay']) ? '1' : '0',
+                'api_resp_encrypt' => isset($_POST['api_resp_encrypt']) ? '1' : '0',
+                'api_legacy_plain' => isset($_POST['api_legacy_plain']) ? '1' : '0',
+                'api_legacy_token' => isset($_POST['api_legacy_token']) ? '1' : '0',
+                'api_session'      => isset($_POST['api_session']) ? '1' : '0',
+                'api_session_ttl'  => (string)max(300, min(86400, intval($_POST['api_session_ttl'] ?? 1800))),
+            ]);
+            $msg = "配置已保存"; echo "<script>alert('$msg');location.href='cards.php?tab=api';</script>"; exit;
+        } elseif (isset($_POST['rotate_app_secret'])) {
+            $db->rotateAppSecret(intval($_POST['app_id']));
+            $msg = "通讯密钥已轮换"; echo "<script>alert('$msg');location.href='cards.php?tab=api';</script>"; exit;
+        } elseif (isset($_POST['rotate_app_key'])) {
+            $db->rotateAppKey(intval($_POST['app_id']));
+            $msg = "App Key 已重置"; echo "<script>alert('$msg');location.href='cards.php?tab=api';</script>"; exit;
+        } elseif (isset($_POST['save_app_policy'])) {
+            $appId = intval($_POST['app_id'] ?? 0);
+            if ($appId <= 0) throw new Exception("应用不存在");
+            $db->saveAppPolicy($appId, $_POST);
+            $msg = "应用策略已保存";
+            echo "<script>alert('$msg');location.href='cards.php?tab=apps';</script>"; exit;
+        } elseif (isset($_POST['save_api_codes'])) {
+            ApiCodes::save($db, (array)($_POST['codes'] ?? []));
+            $msg = "响应码已保存"; echo "<script>alert('$msg');location.href='cards.php?tab=codes';</script>"; exit;
+        } elseif (isset($_POST['reset_api_codes'])) {
+            ApiCodes::reset($db);
+            $msg = "已恢复默认响应码"; echo "<script>alert('$msg');location.href='cards.php?tab=codes';</script>"; exit;
+        } elseif (isset($_POST['regen_admin_token'])) {
+            $db->saveSystemSettings(['api_admin_token' => bin2hex(random_bytes(24))]);
+            $msg = "对接令牌已重新生成"; echo "<script>alert('$msg');location.href='cards.php?tab=api';</script>"; exit;
         } elseif (isset($_POST['import_system'])) {
             ini_set('memory_limit', '512M'); set_time_limit(240);
             if (isset($_FILES['backup_file']) && $_FILES['backup_file']['error'] == UPLOAD_ERR_OK) {
